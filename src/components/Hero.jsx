@@ -1,18 +1,32 @@
-import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
+import { motion, useAnimationControls, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import './Hero.css';
 
 const enter = { hidden: { opacity: 0, y: 28 }, visible: { opacity: 1, y: 0 } };
 const heroName = 'NAVNEET RANJAN';
+const letterStagger = 0.12;
+const firstWordStart = 1.05;
+const firstWordDuration = 1.28;
+const wordPause = 0.3;
+const secondWordStart = firstWordStart + 6 * letterStagger + firstWordDuration + wordPause;
 
 function renderNameLetters(word, reduceMotion, prefix) {
   return Array.from(word, (character, index) => (
-    <MagneticLetter key={`${prefix}-${character}-${index}`} character={character} reduceMotion={reduceMotion} />
+    <MagneticLetter
+      key={`${prefix}-${character}-${index}`}
+      character={character}
+      reduceMotion={reduceMotion}
+      delay={(prefix === 'last' ? secondWordStart : firstWordStart) + index * letterStagger}
+      orbitIndex={index + (prefix === 'last' ? 7 : 0)}
+    />
   ));
 }
 
-function MagneticLetter({ character, reduceMotion }) {
+function MagneticLetter({ character, reduceMotion, delay, orbitIndex }) {
+  const orbitRef = useRef(null);
+  const orbitControls = useAnimationControls();
+  const shineControls = useAnimationControls();
   const targetX = useMotionValue(0);
   const targetY = useMotionValue(0);
   const targetRotate = useMotionValue(0);
@@ -21,6 +35,95 @@ function MagneticLetter({ character, reduceMotion }) {
   const y = useSpring(targetY, { stiffness: 360, damping: 28, mass: 0.35 });
   const rotate = useSpring(targetRotate, { stiffness: 360, damping: 28, mass: 0.35 });
   const scale = useSpring(targetScale, { stiffness: 360, damping: 28, mass: 0.35 });
+
+  useLayoutEffect(() => {
+    const letter = orbitRef.current;
+    if (!letter) return undefined;
+
+    const settle = () => {
+      orbitControls.set({ x: 0, y: 0, z: 0, rotateX: 0, rotateY: 0, rotateZ: 0, scale: 1, opacity: 1, filter: 'none' });
+      shineControls.set({ opacity: 0, backgroundPosition: '130% 50%' });
+    };
+    if (reduceMotion) {
+      settle();
+      return undefined;
+    }
+
+    const bounds = letter.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const orbitX = Math.max((viewportWidth - bounds.left) / 2, viewportWidth * 0.3);
+    const orbitY = viewportHeight * (0.42 + (orbitIndex % 3) * 0.02);
+    const depth = [0.82, 1, 1.18][orbitIndex % 3];
+    const duration = orbitIndex === 6 ? firstWordDuration : 1.28 + (orbitIndex % 3) * 0.04;
+    const entryAngle = -Math.PI / 2 + ((orbitIndex * 0.27) % 1.1);
+    const steps = 48;
+    const times = Array.from({ length: steps + 1 }, (_, index) => {
+      const easedProgress = index / steps;
+      let low = 0;
+      let high = 1;
+      for (let iteration = 0; iteration < 18; iteration += 1) {
+        const middle = (low + high) / 2;
+        const smoothProgress = middle * middle * (3 - 2 * middle);
+        if (smoothProgress < easedProgress) low = middle;
+        else high = middle;
+      }
+      return (low + high) / 2;
+    });
+    const orbitValues = Array.from({ length: steps + 1 }, (_, index) => {
+      const progress = index / steps;
+      const angle = entryAngle + (Math.PI * 2 - entryAngle) * progress;
+      const wave = Math.sin(angle);
+      const isEndpoint = index === 0 || index === steps;
+      return {
+        x: isEndpoint ? 0 : orbitX * (1 - Math.cos(angle)),
+        y: isEndpoint ? 0 : -orbitY * wave,
+        z: isEndpoint ? 0 : -480 * (1 - progress) + 215 * depth * wave,
+        rotateX: isEndpoint ? 0 : (22 + 14 * wave) * (1 - progress),
+        rotateY: isEndpoint ? 0 : (30 + 20 * depth * wave) * (1 - progress),
+        rotateZ: isEndpoint ? 0 : (14 + 8 * wave) * (1 - progress),
+        scale: isEndpoint ? 1 : 0.56 + 0.44 * progress + 0.12 * depth * wave,
+        opacity: Math.min(1, progress * 1.8),
+      };
+    });
+    const deepGlow = 'drop-shadow(0 0 12px rgba(126, 18, 28, .72))';
+    const brightGlow = 'drop-shadow(0 0 17px rgba(255, 255, 255, .68))';
+    const softGlow = 'drop-shadow(0 0 7px rgba(126, 18, 28, .3))';
+    const firstFrame = orbitValues[0];
+    orbitControls.set({ ...firstFrame, filter: deepGlow });
+    shineControls.set({ opacity: 0, backgroundPosition: '130% 50%' });
+    orbitControls.start({
+      x: orbitValues.map((point) => point.x),
+      y: orbitValues.map((point) => point.y),
+      z: orbitValues.map((point) => point.z),
+      rotateX: orbitValues.map((point) => point.rotateX),
+      rotateY: orbitValues.map((point) => point.rotateY),
+      rotateZ: orbitValues.map((point) => point.rotateZ),
+      scale: orbitValues.map((point) => point.scale),
+      opacity: orbitValues.map((point) => point.opacity),
+      filter: [deepGlow, brightGlow, softGlow, 'drop-shadow(0 0 0 rgba(126, 18, 28, 0))'],
+      transition: {
+        duration,
+        delay,
+        ease: 'linear',
+        times,
+        filter: { duration, delay, ease: 'easeInOut', times: [0, 0.42, 0.78, 1] },
+      },
+    });
+    shineControls.start({
+      opacity: [0, 0.82, 0],
+      backgroundPosition: ['130% 50%', '-130% 50%'],
+      transition: {
+        opacity: { duration: 0.76, delay: delay + duration * 0.27, ease: 'easeInOut', times: [0, 0.28, 1] },
+        backgroundPosition: { duration: 0.76, delay: delay + duration * 0.27, ease: 'easeInOut' },
+      },
+    });
+
+    return () => {
+      orbitControls.stop();
+      shineControls.stop();
+    };
+  }, [delay, orbitControls, orbitIndex, reduceMotion, shineControls]);
 
   const handlePointerMove = (event) => {
     if (reduceMotion || event.pointerType === 'touch') return;
@@ -49,7 +152,16 @@ function MagneticLetter({ character, reduceMotion }) {
       onPointerCancel={resetLetter}
       aria-hidden="true"
     >
-      {character}
+      <motion.span
+        className="hero-letter-roll"
+        ref={orbitRef}
+        initial={reduceMotion ? false : { x: 0, y: 0, z: 0, rotateX: 0, rotateY: 0, rotateZ: 0, scale: 1, opacity: 0 }}
+        animate={orbitControls}
+        data-letter={character}
+      >
+        {character}
+        <motion.span className="hero-letter-shine" animate={shineControls} aria-hidden="true">{character}</motion.span>
+      </motion.span>
     </motion.span>
   );
 }
@@ -224,10 +336,13 @@ export default function Hero() {
             </motion.p>
             <motion.div variants={enter} transition={{ duration: 0.8 }} className="hero-name-stage">
               <h1 aria-label={heroName} className="hero-name-title font-display font-extrabold uppercase text-ink">
-                <span className="hero-name-row" aria-hidden="true">{renderNameLetters('NAVNEET', reduceMotion, 'first')}</span>
-                <span className="hero-name-row hero-name-last" aria-hidden="true">
-                  {renderNameLetters('RANJAN', reduceMotion, 'last')}
-                  <motion.span
+                <span className="hero-name-rotator">
+                  <span className="hero-name-row" aria-hidden="true">{renderNameLetters('NAVNEET', reduceMotion, 'first')}</span>
+                  <span className="hero-name-row hero-name-last" aria-hidden="true">
+                    {renderNameLetters('RANJAN', reduceMotion, 'last')}
+                  </span>
+                </span>
+                <motion.span
                     style={reduceMotion ? undefined : {
                       y: portraitY,
                       rotate: portraitRotate,
@@ -259,7 +374,6 @@ export default function Hero() {
                       <span className="portrait-fallback absolute inset-0 -z-0 items-center justify-center bg-[#d9d2c5] font-display text-[6rem] font-bold tracking-[-0.12em] text-red-800/80">N<span className="text-ink">.</span></span>
                     </span>
                   </motion.span>
-                </span>
               </h1>
             </motion.div>
             <motion.div variants={enter} transition={{ duration: 0.8 }} className="relative mt-2 flex w-fit items-center gap-3 sm:mt-3">

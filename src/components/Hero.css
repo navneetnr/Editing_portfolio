@@ -19,10 +19,19 @@
 }
 
 .hero-name-title {
+  position: relative;
   margin: 0;
   font-size: inherit;
   line-height: .8;
   letter-spacing: -.095em;
+  transform-style: preserve-3d;
+}
+
+.hero-name-rotator {
+  position: relative;
+  display: block;
+  width: fit-content;
+  transform-style: preserve-3d;
 }
 
 .hero-name-row {
@@ -42,11 +51,35 @@
 .hero-letter {
   display: inline-block;
   transform-origin: 50% 70%;
+  perspective: 700px;
+  transform-style: preserve-3d;
+}
+
+.hero-letter-roll {
+  position: relative;
+  display: inline-block;
+  transform-origin: 50% 50%;
+  transform-style: preserve-3d;
+  text-shadow: 1px 1px 0 rgba(23, 23, 23, .22), 2px 2px 0 rgba(23, 23, 23, .13), 0 5px 10px rgba(23, 23, 23, .12);
+}
+
+.hero-letter-shine {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: transparent;
+  background: linear-gradient(108deg, transparent 32%, rgba(255, 255, 255, .92) 48%, rgba(255, 255, 255, .35) 53%, transparent 68%);
+  background-size: 240% 100%;
+  background-position: 130% 50%;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-background-clip: text;
 }
 
 .hero-portrait-depth {
   position: absolute;
-  top: -18%;
+  top: 41%;
   right: -1.45em;
   z-index: 1;
   width: 1.75em;
