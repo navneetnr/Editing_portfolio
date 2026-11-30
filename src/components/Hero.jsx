@@ -10,6 +10,8 @@ const firstWordStart = 1.05;
 const firstWordDuration = 1.28;
 const wordPause = 0.3;
 const secondWordStart = firstWordStart + 6 * letterStagger + firstWordDuration + wordPause;
+const secondWordDuration = 1.28;
+const splitEntranceDelay = secondWordStart + 5 * letterStagger + secondWordDuration + 0.18;
 
 function renderNameLetters(word, reduceMotion, prefix) {
   return Array.from(word, (character, index) => (
@@ -287,6 +289,10 @@ function InteractiveGrid({ reduceMotion }) {
 export default function Hero() {
   const reduceMotion = useReducedMotion();
   const sectionRef = useRef(null);
+  const portfolioTextRef = useRef(null);
+  const portraitEntryRef = useRef(null);
+  const portfolioEntryControls = useAnimationControls();
+  const portraitEntryControls = useAnimationControls();
   const sectionHeightRef = useRef(0);
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start start', 'end start'] });
   useLayoutEffect(() => {
@@ -303,6 +309,51 @@ export default function Hero() {
       window.removeEventListener('resize', measure);
     };
   }, []);
+
+  useLayoutEffect(() => {
+    const portfolioText = portfolioTextRef.current;
+    const portrait = portraitEntryRef.current;
+    if (!portfolioText || !portrait) return undefined;
+
+    if (reduceMotion) {
+      portfolioEntryControls.set({ x: 0, opacity: 1 });
+      portraitEntryControls.set({ x: 0, opacity: 1, scale: 1 });
+      return undefined;
+    }
+
+    const viewportWidth = window.innerWidth;
+    const mobile = window.matchMedia('(max-width: 640px)').matches;
+    const portfolioBounds = portfolioText.getBoundingClientRect();
+    const portraitBounds = portrait.getBoundingClientRect();
+    const portfolioTravel = Math.min(portfolioBounds.right + 20, viewportWidth * (mobile ? 0.82 : 0.72));
+    const portraitTravel = Math.min(
+      Math.max(viewportWidth - portraitBounds.left + 20, viewportWidth * 0.25),
+      viewportWidth * (mobile ? 0.86 : 0.72),
+    );
+
+    portfolioEntryControls.set({ x: -portfolioTravel, opacity: 0 });
+    portraitEntryControls.set({ x: portraitTravel, opacity: 0, scale: 0.94 });
+
+    const timer = window.setTimeout(() => {
+      portfolioEntryControls.start({
+        x: 0,
+        opacity: 1,
+        transition: { duration: 0.88, ease: [0.2, 0.78, 0.24, 1] },
+      });
+      portraitEntryControls.start({
+        x: 0,
+        opacity: 1,
+        scale: 1,
+        transition: { duration: 0.92, ease: [0.2, 0.78, 0.24, 1] },
+      });
+    }, splitEntranceDelay * 1000);
+
+    return () => {
+      window.clearTimeout(timer);
+      portfolioEntryControls.stop();
+      portraitEntryControls.stop();
+    };
+  }, [portfolioEntryControls, portraitEntryControls, reduceMotion]);
 
   // Counter the Hero's upward travel slightly so the portrait falls through the viewport
   // while remaining visible, then reaches zero opacity exactly as the section exits.
@@ -342,7 +393,7 @@ export default function Hero() {
                     {renderNameLetters('RANJAN', reduceMotion, 'last')}
                   </span>
                 </span>
-                <motion.span
+                  <motion.span
                     style={reduceMotion ? undefined : {
                       y: portraitY,
                       rotate: portraitRotate,
@@ -354,6 +405,12 @@ export default function Hero() {
                     className="hero-portrait-depth pointer-events-none"
                     aria-hidden="true"
                   >
+                    <motion.span
+                      ref={portraitEntryRef}
+                      className="hero-portrait-entrance block w-full"
+                      initial={reduceMotion ? false : { opacity: 0 }}
+                      animate={portraitEntryControls}
+                    >
                     <span
                       className="portrait-frame hero-portrait-frame relative block w-full border-[8px] border-red-700 bg-[#e8e3d9]"
                       style={reduceMotion ? undefined : { clipPath: portraitClip, filter: portraitFilter }}
@@ -373,11 +430,17 @@ export default function Hero() {
                       />
                       <span className="portrait-fallback absolute inset-0 -z-0 items-center justify-center bg-[#d9d2c5] font-display text-[6rem] font-bold tracking-[-0.12em] text-red-800/80">N<span className="text-ink">.</span></span>
                     </span>
+                    </motion.span>
                   </motion.span>
               </h1>
             </motion.div>
             <motion.div variants={enter} transition={{ duration: 0.8 }} className="relative mt-2 flex w-fit items-center gap-3 sm:mt-3">
-              <p className="font-display text-[clamp(1.3rem,5vw,4.5rem)] font-bold uppercase leading-[0.82] tracking-[-0.075em]">Portfolio</p>
+              <motion.p
+                ref={portfolioTextRef}
+                initial={reduceMotion ? false : { opacity: 0 }}
+                animate={portfolioEntryControls}
+                className="font-display text-[clamp(1.3rem,5vw,4.5rem)] font-bold uppercase leading-[0.82] tracking-[-0.075em]"
+              >Portfolio</motion.p>
               <span className="h-px w-9 bg-red-700 sm:w-16" />
             </motion.div>
             <motion.div variants={enter} transition={{ duration: 0.7 }} className="mt-8 flex max-w-xl flex-col gap-5 sm:mt-10 sm:flex-row sm:items-end sm:justify-between">
